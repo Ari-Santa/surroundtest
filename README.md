@@ -11,7 +11,7 @@ An Apple TV app for checking that every speaker in a surround setup works and is
 - Low tone or bass drop for the subwoofer
 - Respects Reduce Motion
 
-Channel order is taken from the labels the audio route reports. If the route does not label its channels, the usual HDMI order is used and the app says "assumed order".
+Channel order is taken from the labels the audio route reports. If the route does not label its channels, the usual HDMI order is used and the app says "standard order".
 
 Atmos height speakers are not supported.
 
@@ -24,7 +24,7 @@ Atmos height speakers are not supported.
 ## Running it
 
 1. Open `SurroundTest/SurroundTest.xcodeproj` in Xcode.
-2. Under Signing & Capabilities, pick your team. Change the bundle identifier `com.example.SurroundTest` if Xcode says it is unavailable.
+2. Under Signing & Capabilities, pick your team. To run your own copy, change the bundle identifier to one of your own.
 3. Select your Apple TV as the run destination and press Run.
 
 If the app only reports stereo, check the audio settings under Settings › Video and Audio on the Apple TV.
