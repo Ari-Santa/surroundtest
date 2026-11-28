@@ -4,16 +4,21 @@ import SwiftUI
 
 extension Speaker {
     /// Position in the room seen from above, in unit coordinates. The TV is at the top.
+    ///
+    /// The remote moves focus in straight lines, so the speakers share three rows and the
+    /// left and right ones share a column each. Keep it that way when moving them.
     var position: UnitPoint {
-        switch self {
-        case .frontLeft: UnitPoint(x: 0.22, y: 0.14)
-        case .center: UnitPoint(x: 0.50, y: 0.10)
-        case .frontRight: UnitPoint(x: 0.78, y: 0.14)
-        case .surroundLeft: UnitPoint(x: 0.10, y: 0.52)
-        case .surroundRight: UnitPoint(x: 0.90, y: 0.52)
-        case .rearLeft: UnitPoint(x: 0.27, y: 0.86)
-        case .rearRight: UnitPoint(x: 0.73, y: 0.86)
-        case .subwoofer: UnitPoint(x: 0.66, y: 0.36)
+        let (left, right) = (0.12, 0.88)
+        let (front, side, rear) = (0.12, 0.50, 0.86)
+        return switch self {
+        case .frontLeft: UnitPoint(x: left, y: front)
+        case .center: UnitPoint(x: 0.50, y: front)
+        case .subwoofer: UnitPoint(x: 0.69, y: front)
+        case .frontRight: UnitPoint(x: right, y: front)
+        case .surroundLeft: UnitPoint(x: left, y: side)
+        case .surroundRight: UnitPoint(x: right, y: side)
+        case .rearLeft: UnitPoint(x: left, y: rear)
+        case .rearRight: UnitPoint(x: right, y: rear)
         }
     }
 
@@ -21,7 +26,7 @@ extension Speaker {
         self == .subwoofer ? Color(red: 1.0, green: 0.55, blue: 0.25) : Color(red: 0.25, green: 0.95, blue: 0.75)
     }
 
-    static let listener = UnitPoint(x: 0.50, y: 0.60)
+    static let listener = UnitPoint(x: 0.50, y: 0.56)
 }
 
 private extension UnitPoint {
@@ -132,9 +137,14 @@ private struct SoundWaves: View {
     var startedAt: Date
     var still: Bool
 
+    /// How far past the room the drawing extends, so rings are not cut off at its edges.
+    private let bleed: CGFloat = 400
+
     var body: some View {
         TimelineView(.animation(paused: still)) { timeline in
-            Canvas { context, size in
+            Canvas { context, canvas in
+                context.translateBy(x: bleed, y: bleed)
+                let size = CGSize(width: canvas.width - 2 * bleed, height: canvas.height - 2 * bleed)
                 let source = speaker.position.point(in: size)
                 let listener = Speaker.listener.point(in: size)
                 let dx = listener.x - source.x, dy = listener.y - source.y
@@ -158,6 +168,7 @@ private struct SoundWaves: View {
                 }
             }
         }
+        .padding(-bleed)
         .allowsHitTesting(false)
         .accessibilityHidden(true)
     }

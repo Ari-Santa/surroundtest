@@ -25,6 +25,20 @@ struct ChannelMapTests {
         #expect(map.layoutName == "7.1")
     }
 
+    @Test func heightChannelsDoNotDiscardTheLabels() {
+        let map = ChannelMap(labels: [
+            kAudioChannelLabel_Left, kAudioChannelLabel_Right, kAudioChannelLabel_LFEScreen,
+            kAudioChannelLabel_Center, kAudioChannelLabel_LeftSurround, kAudioChannelLabel_RightSurround,
+            kAudioChannelLabel_RearSurroundLeft, kAudioChannelLabel_RearSurroundRight,
+            kAudioChannelLabel_VerticalHeightLeft, kAudioChannelLabel_VerticalHeightRight,
+            kAudioChannelLabel_LeftTopRear, kAudioChannelLabel_RightTopRear,
+        ], channelCount: 12)
+        #expect(map.channels[.center] == 3)
+        #expect(map.channels[.subwoofer] == 2)
+        #expect(map.layoutName == "7.1")
+        #expect(!map.isAssumed)
+    }
+
     @Test(arguments: [(2, "Stereo"), (6, "5.1"), (8, "7.1")])
     func unlabelledRoutesUseTheUsualOrder(count: Int, name: String) {
         let map = ChannelMap(labels: [], channelCount: count)

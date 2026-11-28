@@ -60,8 +60,12 @@ nonisolated struct ChannelMap: Equatable {
             if let speaker, found[speaker] == nil { found[speaker] = index }
         }
 
-        // Trust the labels only if they account for every channel.
-        if found.count == channelCount {
+        // Trust the labels only if they account for every channel. Routes with more than eight
+        // channels also carry height channels, which are not tested, so there the usual 5.1
+        // core has to be labelled.
+        let core: [Speaker] = [.frontLeft, .frontRight, .center, .subwoofer, .surroundLeft, .surroundRight]
+        let isComplete = channelCount > 8 ? core.allSatisfy { found[$0] != nil } : found.count == channelCount
+        if isComplete {
             channels = found
             isAssumed = false
             return

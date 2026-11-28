@@ -10,7 +10,7 @@ struct ContentView: View {
         ZStack {
             Backdrop(tint: model.playing?.tint)
             VStack(spacing: 20) {
-                header
+                header.zIndex(1) // stays above the sound waves
                 Stage(available: Set(Speaker.allCases.filter(model.isAvailable)),
                       playing: model.playing,
                       startedAt: model.startedAt,
@@ -18,7 +18,7 @@ struct ContentView: View {
                       select: model.toggle)
                     .padding(.vertical, 20)
                     .focusSection()
-                controls.focusSection()
+                controls.focusSection().zIndex(1)
             }
         }
         .onPlayPauseCommand { model.toggleSweep() }
@@ -62,7 +62,7 @@ struct ContentView: View {
                 Text(error).foregroundStyle(.red)
             } else {
                 Text("\(model.routeName) · \(model.map.layoutName) · \(model.map.channelCount) channels"
-                     + (model.map.isAssumed ? " (assumed order)" : ""))
+                     + (model.map.isAssumed ? " (standard order)" : ""))
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
