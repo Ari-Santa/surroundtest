@@ -1,8 +1,6 @@
 # App Store listing
 
-Version 1.0. Build 3 was submitted for review on 2026-11-28. Build 4 is prepared in the repo and has not been uploaded.
-
-This file is what should be in App Store Connect together with build 4. Fields marked *(not in App Store Connect yet)* differ from what was submitted with build 3.
+Version 1.0 (build 4). Build 3 was submitted on 2026-11-28 and removed from review on 2026-11-29. Build 4 was uploaded and selected on 2026-11-29, and the text below was saved in App Store Connect the same day. Not yet added for review.
 
 **Name** (30 max): Langnes Surround Test
 **Subtitle** (30 max): Check your surround speakers
@@ -12,10 +10,10 @@ This file is what should be in App Store Connect together with build 4. Fields m
 **Copyright:** 2026 Mario Knutsen
 **Release:** automatic after approval
 
-**Keywords** (100 max) *(not in App Store Connect yet)*:
+**Keywords** (100 max):
 5.1,7.1,subwoofer,receiver,soundbar,home theater,audio,setup,channel,wiring,calibration,stereo,hifi
 
-**Description** *(not in App Store Connect yet)*:
+**Description**:
 Is every speaker working, and is it plugged into the right place? Langnes Surround Test plays a sound on one speaker at a time so you can hear for yourself.
 
 • Stereo, 5.1 and 7.1 setups, shown as a room around your seat
@@ -28,14 +26,14 @@ The speakers shown follow the audio output Apple TV reports, so the app cannot t
 **Support URL:** https://apps.langnes.cc/support
 **Marketing URL:** https://apps.langnes.cc/apps/surroundtest
 
-**Privacy policy** (Apple TV Privacy Policy field) *(not in App Store Connect yet)*:
+**Privacy policy** (Apple TV Privacy Policy field):
 Langnes Surround Test does not collect, store or share any personal data. It has no accounts, analytics, advertising or tracking, and it does not use the network. Because nothing is collected, there is nothing to retain or delete. Questions or problems? Contact the developer at https://apps.langnes.cc/support
 
 The same text is shown in the app under Privacy (`PrivacyView.swift`). Keep the two in step.
 
 **App Privacy answer:** Data Not Collected
 
-**Review notes** *(not in App Store Connect yet; describes build 4)*:
+**Review notes**:
 No account, sign-in, purchase or network connection is needed. The app has one screen plus a Privacy screen.
 
 How to test
