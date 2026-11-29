@@ -26,6 +26,8 @@ The speakers shown follow the audio output Apple TV reports, so the app cannot t
 **Support URL:** https://apps.langnes.cc/support
 **Marketing URL:** https://apps.langnes.cc/apps/surroundtest
 
+**Privacy Policy URL:** https://apps.langnes.cc/privacy
+
 **Privacy policy** (Apple TV Privacy Policy field):
 Langnes Surround Test does not collect, store or share any personal data. It has no accounts, analytics, advertising or tracking, and it does not use the network. Because nothing is collected, there is nothing to retain or delete. Questions or problems? Contact the developer at https://apps.langnes.cc/support
 
