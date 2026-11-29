@@ -103,3 +103,87 @@ struct SynthTests {
         }
     }
 }
+
+@MainActor
+struct VoiceReadinessTests {
+    private let spoken = Clip([0.5, -0.5])
+
+    /// A model with no audio hardware whose voice renderer is `render`.
+    private func model(_ render: @escaping @Sendable (String, Double) async -> Clip?) -> SpeakerTestModel {
+        let model = SpeakerTestModel(simulatedChannels: 8, renderVoice: render)
+        model.refresh()
+        return model
+    }
+
+    private func clip(_ model: SpeakerTestModel, _ speaker: Speaker) -> Clip? {
+        if case .clip(let clip) = model.signal(for: speaker) { clip } else { nil }
+    }
+
+    @Test func voiceCannotBeChosenWhileItIsPrepared() async {
+        let spoken = spoken
+        let model = model { _, _ in spoken }
+        #expect(model.voiceState == .preparing)
+        #expect(!model.canChoose(.voice))
+        model.choose(.voice)
+        #expect(model.sound == .noise)
+
+        await model.voiceTask?.value
+        #expect(model.voiceState == .ready)
+        model.choose(.voice)
+        #expect(model.sound == .voice)
+        // Every speaker but the subwoofer says its name; none falls back to another sound.
+        for speaker in Speaker.allCases where speaker != .subwoofer {
+            #expect(clip(model, speaker) === spoken)
+        }
+    }
+
+    @Test func failedSynthesisIsReportedAndVoiceStaysUnavailable() async {
+        // One missing name is enough: that speaker would otherwise play something else.
+        let spoken = spoken
+        let model = model { name, _ in name == Speaker.rearLeft.name ? nil : spoken }
+        await model.voiceTask?.value
+        #expect(model.voiceState == .failed)
+        model.choose(.voice)
+        #expect(model.sound == .noise)
+        model.choose(.chime)
+        #expect(model.sound == .chime)
+        #expect(clip(model, .center) != nil)
+    }
+
+    @Test func aFailureIsTriedAgainOnTheNextRefresh() async {
+        let attempts = Attempts()
+        let spoken = spoken
+        let model = model { _, _ in await attempts.next() == 1 ? nil : spoken }
+        await model.voiceTask?.value
+        #expect(model.voiceState == .failed)
+        model.refresh()
+        await model.voiceTask?.value
+        #expect(model.voiceState == .ready)
+    }
+
+    @Test func aNewSampleRateTakesVoiceAwayUntilItIsRecordedAgain() async {
+        let spoken = spoken
+        let model = model { _, _ in spoken }
+        await model.voiceTask?.value
+        model.choose(.voice)
+
+        // The same output again keeps the recordings.
+        model.refresh()
+        #expect(model.voiceState == .ready)
+        #expect(model.sound == .voice)
+
+        model.prepareSounds(sampleRate: 44_100)
+        #expect(model.voiceState == .preparing)
+        #expect(model.sound == .chime)
+        await model.voiceTask?.value
+        #expect(model.voiceState == .ready)
+    }
+
+    private actor Attempts {
+        private var count = 0
+        func next() -> Int {
+            count += 1
+            return count
+        }
+    }
+}
