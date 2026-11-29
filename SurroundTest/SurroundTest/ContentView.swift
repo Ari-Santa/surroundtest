@@ -4,7 +4,9 @@ import SwiftUI
 
 struct ContentView: View {
     @State var model: SpeakerTestModel
+    @State private var showsPrivacy = false
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         ZStack {
@@ -22,6 +24,8 @@ struct ContentView: View {
             }
         }
         .onPlayPauseCommand { model.toggleSweep() }
+        // Menu/Back closes the cover, and focus returns to the Privacy button.
+        .fullScreenCover(isPresented: $showsPrivacy) { PrivacyView() }
         .onChange(of: scenePhase, initial: true) {
             switch scenePhase {
             case .active: model.refresh()
@@ -74,14 +78,35 @@ struct ContentView: View {
             ForEach(TestSound.allCases, id: \.self) { sound in
                 let isSelected = model.sound == sound
                 Button {
-                    model.sound = sound
+                    model.choose(sound)
                 } label: {
-                    Label(sound.rawValue, systemImage: sound.symbol)
+                    Label(sound.rawValue, systemImage: symbol(for: sound))
                         .foregroundStyle(isSelected ? AnyShapeStyle(.green) : AnyShapeStyle(.primary))
                         .symbolEffect(.bounce, value: isSelected)
                 }
+                .disabled(!model.canChoose(sound))
+                .opacity(model.canChoose(sound) ? 1 : 0.45)
+                .accessibilityValue(sound == .voice ? voiceNote ?? "" : "")
                 .accessibilityAddTraits(isSelected ? .isSelected : [])
             }
+        }
+    }
+
+    private func symbol(for sound: TestSound) -> String {
+        guard sound == .voice else { return sound.symbol }
+        return switch model.voiceState {
+        case .preparing: "hourglass"
+        case .ready: sound.symbol
+        case .failed: "exclamationmark.triangle.fill"
+        }
+    }
+
+    /// Says why Voice cannot be chosen; nil once it can.
+    private var voiceNote: String? {
+        switch model.voiceState {
+        case .preparing: "Preparing the voice…"
+        case .ready: nil
+        case .failed: "The voice could not be prepared on this Apple TV. The other sounds work as usual."
         }
     }
 
@@ -100,13 +125,24 @@ struct ContentView: View {
                             .contentTransition(.symbolEffect(.replace))
                     }
                 }
+                Button("Privacy", systemImage: "hand.raised.fill") {
+                    model.stop()
+                    showsPrivacy = true
+                }
             }
 
-            Text(model.map.channelCount <= 2
-                 ? "Only stereo is available. For surround, check Settings › Video and Audio on your Apple TV."
-                 : "Select a speaker to hear it. Play/Pause tests them all in turn.")
-                .font(.caption2)
-                .foregroundStyle(.secondary)
+            VStack(spacing: 4) {
+                Text((model.map.channelCount <= 2
+                      ? "Only stereo is available. For surround, check Settings › Video and Audio on your Apple TV."
+                      : "Select a speaker to hear it. Play/Pause tests them all in turn.")
+                     + " Start at a moderate volume.")
+                // Keeps its line when empty, so the room does not jump when the voice is ready.
+                Text(voiceNote ?? " ")
+                    .accessibilityHidden(voiceNote == nil)
+            }
+            .font(.caption2)
+            .foregroundStyle(.secondary)
+            .animation(reduceMotion ? nil : .easeInOut(duration: 0.3), value: model.voiceState)
         }
         .frame(maxWidth: .infinity)
     }
@@ -114,4 +150,8 @@ struct ContentView: View {
 
 #Preview("7.1") {
     ContentView(model: SpeakerTestModel(simulatedChannels: 8))
+}
+
+#Preview("Stereo") {
+    ContentView(model: SpeakerTestModel(simulatedChannels: 2))
 }

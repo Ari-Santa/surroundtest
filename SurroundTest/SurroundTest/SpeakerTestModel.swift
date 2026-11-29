@@ -13,18 +13,22 @@ final class SpeakerTestModel {
 
     let sweepStep: TimeInterval = Synth.duration
 
-    var sound = TestSound.noise {
-        didSet {
-            // Compare sounds on the same speaker straight away. A sweep picks it up at its next step.
-            if sound != oldValue, !isSweeping, let playing { play(playing) }
-        }
+    private(set) var sound = TestSound.noise
+
+    /// Whether the spoken speaker names have been recorded yet.
+    enum VoiceState: Equatable {
+        case preparing, ready, failed
     }
+
+    private(set) var voiceState = VoiceState.preparing
 
     /// Clips for the current output's sample rate.
     private var clips: [TestSound: Clip] = [:]
     private var bassDrop: Clip?
     private var voices: [Speaker: Clip] = [:]
-    private var voiceTask: Task<Void, Never>?
+    private var preparedRate: Double?
+    private(set) var voiceTask: Task<Void, Never>?
+    private let renderVoice: @Sendable (String, Double) async -> Clip?
 
     private let output = AudioOutput()
     private var sweep: Task<Void, Never>?
@@ -32,12 +36,26 @@ final class SpeakerTestModel {
 
     /// - Parameter simulatedChannels: pretend the route has this many channels, for previews
     ///   and the simulator. No sound is produced.
-    init(simulatedChannels: Int? = nil) {
+    /// - Parameter renderVoice: records a phrase at a sample rate, or returns nil if it cannot.
+    init(simulatedChannels: Int? = nil,
+         renderVoice: @escaping @Sendable (String, Double) async -> Clip? = VoiceRenderer.clip(saying:sampleRate:)) {
         #if DEBUG
-        let argument = UserDefaults.standard.integer(forKey: "simulatedChannels")
+        let defaults = UserDefaults.standard
+        let argument = defaults.integer(forKey: "simulatedChannels")
         self.simulatedChannels = simulatedChannels ?? (argument > 0 ? argument : nil)
+        // `-simulatedVoice preparing` or `failed` holds the voice in that state, to look at the screen.
+        switch defaults.string(forKey: "simulatedVoice") {
+        case "preparing":
+            self.renderVoice = { _, _ in
+                try? await Task.sleep(for: .seconds(3600))
+                return nil
+            }
+        case "failed": self.renderVoice = { _, _ in nil }
+        default: self.renderVoice = renderVoice
+        }
         #else
         self.simulatedChannels = simulatedChannels
+        self.renderVoice = renderVoice
         #endif
     }
 
@@ -46,6 +64,7 @@ final class SpeakerTestModel {
         if let simulatedChannels {
             map = ChannelMap(labels: [], channelCount: simulatedChannels)
             routeName = "Simulated output"
+            prepareSounds(sampleRate: 48_000)
             return
         }
         do {
@@ -56,6 +75,18 @@ final class SpeakerTestModel {
             output.stop()
             errorMessage = error.localizedDescription
         }
+    }
+
+    /// Voice can only be chosen once its clips exist, so it never stands for another sound.
+    func canChoose(_ sound: TestSound) -> Bool {
+        sound != .voice || voiceState == .ready
+    }
+
+    func choose(_ newSound: TestSound) {
+        guard newSound != sound, canChoose(newSound) else { return }
+        sound = newSound
+        // Compare sounds on the same speaker straight away. A sweep picks it up at its next step.
+        if !isSweeping, let playing { play(playing) }
     }
 
     func isAvailable(_ speaker: Speaker) -> Bool {
@@ -114,28 +145,42 @@ final class SpeakerTestModel {
         output.play(channel: channel, signal: signal(for: speaker))
     }
 
-    private func signal(for speaker: Speaker) -> SignalGenerator.Signal {
+    func signal(for speaker: Speaker) -> SignalGenerator.Signal {
         if speaker == .subwoofer {
             if sound != .noise, let bassDrop { return .clip(bassDrop) }
             return .lowTone
         }
-        // The chime stands in until the voice has been recorded.
-        let clip = sound == .voice ? voices[speaker] ?? clips[.chime] : clips[sound]
+        let clip = sound == .voice ? voices[speaker] : clips[sound]
         return clip.map { .clip($0) } ?? .pinkNoise
     }
 
-    private func prepareSounds(sampleRate: Double) {
+    /// Synthesizes the clips for a sample rate. The voice takes a moment and can fail, which
+    /// `voiceState` reports.
+    func prepareSounds(sampleRate: Double) {
+        // Coming back to the same output keeps what is already recorded. A failure is tried again.
+        if sampleRate == preparedRate, voiceState != .failed { return }
+        preparedRate = sampleRate
         clips = [.chime: Synth.chime(sampleRate: sampleRate), .sonar: Synth.sonar(sampleRate: sampleRate)]
         bassDrop = Synth.bassDrop(sampleRate: sampleRate)
         voices = [:]
+        voiceState = .preparing
+        if sound == .voice { sound = .chime }
         voiceTask?.cancel()
         voiceTask = Task {
+            var recorded: [Speaker: Clip] = [:]
             for speaker in Speaker.allCases where speaker != .subwoofer {
-                let clip = await VoiceRenderer.clip(saying: speaker.name, sampleRate: sampleRate)
+                let clip = await renderVoice(speaker.name, sampleRate)
                 if Task.isCancelled { return }
-                voices[speaker] = clip
-                if clip == nil { Logger().error("No voice clip for \(speaker.name, privacy: .public)") }
+                guard let clip else {
+                    Logger().error("No voice clip for \(speaker.name, privacy: .public)")
+                    voiceState = .failed
+                    return
+                }
+                recorded[speaker] = clip
             }
+            // All or nothing: a missing name would leave that speaker without the chosen sound.
+            voices = recorded
+            voiceState = .ready
         }
     }
 }
