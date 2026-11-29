@@ -1,6 +1,6 @@
 # App Store listing
 
-Version 1.0 (build 4). Build 3 was submitted on 2026-11-28 and removed from review on 2026-11-29. Build 4 was uploaded and selected on 2026-11-29, and the text below was saved in App Store Connect the same day. Not yet added for review.
+Version 1.0 (build 4). Build 3 was submitted on 2026-11-28 and removed from review on 2026-11-29. Build 4 was uploaded and selected on 2026-11-29, and the text below was saved in App Store Connect the same day. Submitted for review on 2026-11-29; status "Waiting for Review".
 
 **Name** (30 max): Langnes Surround Test
 **Subtitle** (30 max): Check your surround speakers
