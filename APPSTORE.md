@@ -4,8 +4,8 @@ Version 1.0. Build 3 was submitted for review on 2026-11-28. Build 4 is prepared
 
 This file is what should be in App Store Connect together with build 4. Fields marked *(not in App Store Connect yet)* differ from what was submitted with build 3.
 
-**Name** (30 max): Langnes-SurroundTest
-**Subtitle** (30 max): Check every speaker
+**Name** (30 max): Langnes Surround Test
+**Subtitle** (30 max): Check your surround speakers
 **Category:** Utilities
 **Price:** Free, all countries and regions except China mainland
 **Age rating:** 4+
@@ -16,7 +16,7 @@ This file is what should be in App Store Connect together with build 4. Fields m
 5.1,7.1,subwoofer,receiver,soundbar,home theater,audio,setup,channel,wiring,calibration,stereo,hifi
 
 **Description** *(not in App Store Connect yet)*:
-Is every speaker working, and is it plugged into the right place? Langnes-SurroundTest plays a sound on one speaker at a time so you can hear for yourself.
+Is every speaker working, and is it plugged into the right place? Langnes Surround Test plays a sound on one speaker at a time so you can hear for yourself.
 
 • Stereo, 5.1 and 7.1 setups, shown as a room around your seat
 • Select a speaker, or let the app walk around the room
@@ -29,7 +29,7 @@ The speakers shown follow the audio output Apple TV reports, so the app cannot t
 **Marketing URL:** https://apps.langnes.cc/apps/surroundtest
 
 **Privacy policy** (Apple TV Privacy Policy field) *(not in App Store Connect yet)*:
-Langnes-SurroundTest does not collect, store or share any personal data. It has no accounts, analytics, advertising or tracking, and it does not use the network. Because nothing is collected, there is nothing to retain or delete. Questions or problems? Contact the developer at https://apps.langnes.cc/support
+Langnes Surround Test does not collect, store or share any personal data. It has no accounts, analytics, advertising or tracking, and it does not use the network. Because nothing is collected, there is nothing to retain or delete. Questions or problems? Contact the developer at https://apps.langnes.cc/support
 
 The same text is shown in the app under Privacy (`PrivacyView.swift`). Keep the two in step.
 
@@ -49,7 +49,7 @@ On a stereo-only setup
 With a TV or stereo output, Apple TV reports 2 channels. Front Left and Front Right work, the other six speakers are dimmed and cannot be selected, and the caption reads "Only stereo is available. For surround, check Settings › Video and Audio on your Apple TV." This is the expected behaviour, not an error: the app only offers the channels Apple TV reports, so it cannot play a surround channel on a stereo output.
 
 Hardware needed for 5.1 and 7.1
-An Apple TV connected by HDMI to an AV receiver or soundbar that Apple TV reports as 5.1 or 7.1. All eight speakers are then enabled (six for 5.1). A demo video recorded on such a setup: <DEMO VIDEO LINK, to be supplied>
+An Apple TV connected by HDMI to an AV receiver or soundbar that Apple TV reports as 5.1 or 7.1. All eight speakers are then enabled (six for 5.1).
 
 Voice
 Voice says the name of each speaker, for example "Front Left". The clips are made on the device with the system speech synthesizer when the app opens, which can take up to about 20 seconds. Until they are ready the Voice button is dimmed, shows an hourglass and cannot be selected, and the caption reads "Preparing the voice…". If the clips cannot be made, Voice stays unavailable and the caption says so; the other sounds work as usual.
