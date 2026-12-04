@@ -9,6 +9,7 @@ An Apple TV app for checking that every speaker in a surround setup works and is
 - Test All Speakers (or Play/Pause on the remote) walks around the room
 - Four test sounds: pink noise, chime, sonar ping, and a voice naming the speaker
 - Low tone or bass drop for the subwoofer
+- Crossover: tones that step down from 200 Hz to 40 Hz on any speaker (up on the subwoofer), with the frequency shown on screen, to hear where the receiver hands bass to the subwoofer
 - Respects Reduce Motion
 
 Channel order is taken from the labels the audio route reports. If the route does not label its channels, the usual HDMI order is used and the app says "standard order".
