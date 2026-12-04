@@ -11,7 +11,10 @@ final class SpeakerTestModel {
     private(set) var isSweeping = false
     private(set) var startedAt = Date.now
 
-    let sweepStep: TimeInterval = Synth.duration
+    /// How long the current sound lasts before a sweep moves on.
+    private(set) var sweepStep: TimeInterval = Synth.duration
+    /// The tones playing now when the sound is Crossover, so the screen can show the frequency.
+    private(set) var steps: ToneSteps?
 
     private(set) var sound = TestSound.noise
 
@@ -25,6 +28,7 @@ final class SpeakerTestModel {
     /// Clips for the current output's sample rate.
     private var clips: [TestSound: Clip] = [:]
     private var bassDrop: Clip?
+    private var toneClips: [ToneSteps: Clip] = [:]
     private var voices: [Speaker: Clip] = [:]
     private var preparedRate: Double?
     private(set) var voiceTask: Task<Void, Never>?
@@ -124,6 +128,7 @@ final class SpeakerTestModel {
         sweep = nil
         isSweeping = false
         playing = nil
+        steps = nil
         output.silence()
     }
 
@@ -140,12 +145,27 @@ final class SpeakerTestModel {
 
     private func play(_ speaker: Speaker) {
         guard let channel = map.channels[speaker], errorMessage == nil else { return }
+        let signal = signal(for: speaker)
+        if sound == .crossover, case .clip = signal {
+            steps = toneSteps(for: speaker)
+        } else {
+            steps = nil
+        }
+        sweepStep = steps?.duration ?? Synth.duration
         playing = speaker
         startedAt = .now
-        output.play(channel: channel, signal: signal(for: speaker))
+        output.play(channel: channel, signal: signal)
+    }
+
+    /// Falling tones on a speaker, rising tones on the subwoofer.
+    func toneSteps(for speaker: Speaker) -> ToneSteps {
+        speaker == .subwoofer ? .rising : .falling
     }
 
     func signal(for speaker: Speaker) -> SignalGenerator.Signal {
+        if sound == .crossover, let clip = toneClips[toneSteps(for: speaker)] {
+            return .clip(clip)
+        }
         if speaker == .subwoofer {
             if sound != .noise, let bassDrop { return .clip(bassDrop) }
             return .lowTone
@@ -162,6 +182,8 @@ final class SpeakerTestModel {
         preparedRate = sampleRate
         clips = [.chime: Synth.chime(sampleRate: sampleRate), .sonar: Synth.sonar(sampleRate: sampleRate)]
         bassDrop = Synth.bassDrop(sampleRate: sampleRate)
+        toneClips = [.falling: ToneSteps.falling.clip(sampleRate: sampleRate),
+                     .rising: ToneSteps.rising.clip(sampleRate: sampleRate)]
         voices = [:]
         voiceState = .preparing
         if sound == .voice { sound = .chime }

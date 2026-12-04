@@ -55,14 +55,29 @@ struct ContentView: View {
     private var header: some View {
         VStack(spacing: 4) {
             // The title becomes the name of whatever is playing.
-            ZStack {
-                Text(model.playing?.name ?? "Surround Test")
-                    .font(.system(size: 58, weight: .bold, design: .rounded))
-                    .id(model.playing)
-                    .transition(.blurReplace)
+            HStack(spacing: 24) {
+                ZStack {
+                    Text(model.playing?.name ?? "Surround Test")
+                        .id(model.playing)
+                        .transition(.blurReplace)
+                }
+                if let steps = model.steps {
+                    TimelineView(.periodic(from: model.startedAt, by: ToneSteps.step / 4)) { context in
+                        let frequency = steps.frequencies[steps.index(after: context.date.timeIntervalSince(model.startedAt))]
+                        Text("\(Int(frequency)) Hz")
+                            .monospacedDigit()
+                            .foregroundStyle(model.playing?.tint ?? .primary)
+                            .contentTransition(.numericText(value: frequency))
+                            .animation(reduceMotion ? nil : .snappy, value: frequency)
+                    }
+                    .transition(.opacity)
+                }
             }
+            .font(.system(size: 58, weight: .bold, design: .rounded))
             .animation(.spring(duration: 0.4), value: model.playing)
-            if let error = model.errorMessage {
+            if let steps = model.steps {
+                frequencyLadder(steps)
+            } else if let error = model.errorMessage {
                 Text(error).foregroundStyle(.red)
             } else {
                 Text("\(model.routeName) · \(model.map.layoutName) · \(model.map.channelCount) channels"
@@ -70,6 +85,27 @@ struct ContentView: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
+        }
+    }
+
+    /// Every frequency in the series, the one playing highlighted, so the listener can tell
+    /// at which step the bass moved to the subwoofer.
+    private func frequencyLadder(_ steps: ToneSteps) -> some View {
+        TimelineView(.periodic(from: model.startedAt, by: ToneSteps.step / 4)) { context in
+            let current = steps.index(after: context.date.timeIntervalSince(model.startedAt))
+            HStack(spacing: 18) {
+                ForEach(Array(steps.frequencies.enumerated()), id: \.offset) { index, frequency in
+                    Text("\(Int(frequency))")
+                        .fontWeight(index == current ? .bold : .regular)
+                        .foregroundStyle(index == current ? AnyShapeStyle(model.playing?.tint ?? .primary)
+                                                          : AnyShapeStyle(.secondary))
+                }
+                Text("Hz").foregroundStyle(.secondary)
+            }
+            .monospacedDigit()
+            .font(.caption)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("Playing \(Int(steps.frequencies[current])) hertz")
         }
     }
 
@@ -110,6 +146,16 @@ struct ContentView: View {
         }
     }
 
+    private var hint: String {
+        if model.sound == .crossover {
+            return "Speakers step down from 200 Hz and the subwoofer steps up from 40 Hz."
+                + " Bass should move to the subwoofer near your receiver's crossover, often 80 Hz."
+        }
+        return model.map.channelCount <= 2
+            ? "Only stereo is available. For surround, check Settings › Video and Audio on your Apple TV."
+            : "Select a speaker to hear it. Play/Pause tests them all in turn."
+    }
+
     private var controls: some View {
         VStack(spacing: 12) {
             HStack(spacing: 60) {
@@ -132,10 +178,7 @@ struct ContentView: View {
             }
 
             VStack(spacing: 4) {
-                Text((model.map.channelCount <= 2
-                      ? "Only stereo is available. For surround, check Settings › Video and Audio on your Apple TV."
-                      : "Select a speaker to hear it. Play/Pause tests them all in turn.")
-                     + " Start at a moderate volume.")
+                Text(hint + " Start at a moderate volume.")
                 // Keeps its line when empty, so the room does not jump when the voice is ready.
                 Text(voiceNote ?? " ")
                     .accessibilityHidden(voiceNote == nil)

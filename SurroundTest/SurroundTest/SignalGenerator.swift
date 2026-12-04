@@ -7,8 +7,12 @@ import Synchronization
 /// The only state they share is `request`, which the audio thread never waits for.
 nonisolated final class SignalGenerator: @unchecked Sendable {
     enum Signal: Sendable {
-        case pinkNoise, lowTone
+        case pinkNoise
+        case tone(Double)
         case clip(Clip)
+
+        /// A steady 60 Hz tone for the subwoofer.
+        static let lowTone = Signal.tone(60)
     }
 
     private struct Request {
@@ -88,8 +92,8 @@ nonisolated final class SignalGenerator: @unchecked Sendable {
             let sample = clip.samples[position % clip.samples.count]
             position += 1
             return sample
-        case .lowTone:
-            phase += 60 / sampleRate
+        case .tone(let frequency):
+            phase += frequency / sampleRate
             if phase >= 1 { phase -= 1 }
             return Float(sin(phase * 2 * .pi)) * 0.35
         case .pinkNoise:

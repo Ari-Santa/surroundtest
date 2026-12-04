@@ -50,7 +50,7 @@ struct ChannelMapTests {
 
 struct SignalGeneratorTests {
     /// Renders one buffer and returns the peak level of each channel.
-    private func peaks(_ generator: SignalGenerator, channels: Int = 8) -> [Float] {
+    static func peaks(_ generator: SignalGenerator, channels: Int = 8) -> [Float] {
         let tag = kAudioChannelLayoutTag_DiscreteInOrder | UInt32(channels)
         let format = AVAudioFormat(standardFormatWithSampleRate: 48_000,
                                    channelLayout: AVAudioChannelLayout(layoutTag: tag)!)
@@ -62,13 +62,13 @@ struct SignalGeneratorTests {
         }
     }
 
-    @Test(arguments: [SignalGenerator.Signal.pinkNoise, .lowTone])
+    @Test(arguments: [SignalGenerator.Signal.pinkNoise, .lowTone, .tone(150)])
     func onlyTheSelectedChannelMakesSound(signal: SignalGenerator.Signal) {
         let generator = SignalGenerator(sampleRate: 48_000)
         for channel in 0..<8 {
             generator.select(channel: channel, signal: signal)
-            _ = peaks(generator) // lets the previous channel fade out
-            let result = peaks(generator)
+            _ = Self.peaks(generator) // lets the previous channel fade out
+            let result = Self.peaks(generator)
             #expect(result[channel] > 0.05 && result[channel] <= 1)
             #expect(result.enumerated().allSatisfy { $0.offset == channel || $0.element == 0 })
         }
@@ -77,16 +77,16 @@ struct SignalGeneratorTests {
     @Test func silenceStopsAllChannels() {
         let generator = SignalGenerator(sampleRate: 48_000)
         generator.select(channel: 2, signal: .pinkNoise)
-        _ = peaks(generator)
+        _ = Self.peaks(generator)
         generator.silence()
-        _ = peaks(generator)
-        #expect(peaks(generator).allSatisfy { $0 == 0 })
+        _ = Self.peaks(generator)
+        #expect(Self.peaks(generator).allSatisfy { $0 == 0 })
     }
 
     @Test func clipPlaysFromTheStartOnOneChannel() {
         let generator = SignalGenerator(sampleRate: 48_000)
         generator.select(channel: 3, signal: .clip(Synth.chime(sampleRate: 48_000)))
-        let result = peaks(generator)
+        let result = Self.peaks(generator)
         #expect(result[3] > 0.05)
         #expect(result.enumerated().allSatisfy { $0.offset == 3 || $0.element == 0 })
     }
@@ -100,6 +100,115 @@ struct SynthTests {
             let peak = clip.samples.map(abs).max()!
             #expect(peak > 0.2 && peak <= 1)
             #expect(abs(clip.samples.last!) < 0.01) // loops without a click
+        }
+    }
+}
+
+struct ToneStepsTests {
+    private let rate = 48_000.0
+
+    /// Estimates the frequency of a stretch of samples by counting upward zero crossings.
+    private func frequency(of samples: ArraySlice<Float>) -> Double {
+        var crossings = 0
+        for i in samples.indices.dropFirst() where samples[i - 1] < 0 && samples[i] >= 0 {
+            crossings += 1
+        }
+        return Double(crossings) / (Double(samples.count) / rate)
+    }
+
+    @Test(arguments: [ToneSteps.falling, .rising])
+    func eachStepPlaysTheFrequencyItShows(steps: ToneSteps) {
+        let samples = steps.clip(sampleRate: rate).samples
+        let perStep = Int(rate * ToneSteps.step)
+        #expect(samples.count == Int(rate * steps.duration))
+        for (index, expected) in steps.frequencies.enumerated() {
+            // One second from the middle of the step, clear of the ramps and the gap.
+            let start = index * perStep + Int(rate * 0.4)
+            let measured = frequency(of: samples[start..<start + Int(rate)])
+            #expect(abs(measured - expected) <= 1, "step \(index): \(measured) Hz, expected \(expected) Hz")
+            // The screen shows the same frequency for the middle of the step.
+            #expect(steps.index(after: Double(index) * ToneSteps.step + 1) == index)
+        }
+    }
+
+    @Test(arguments: [ToneSteps.falling, .rising])
+    func stepsAreSeparatedAndNeverClip(steps: ToneSteps) {
+        let samples = steps.clip(sampleRate: rate).samples
+        let perStep = Int(rate * ToneSteps.step)
+        #expect(samples.map(abs).max()! <= Float(ToneSteps.level) + 0.001)
+        for index in steps.frequencies.indices {
+            // Silent at the end of every step, so steps are distinct and the loop does not click.
+            let end = (index + 1) * perStep
+            #expect(samples[end - Int(rate * ToneSteps.gap / 2)..<end].allSatisfy { $0 == 0 })
+        }
+    }
+
+    @Test func speakersFallThroughTheCrossoverAndTheSubwooferRises() {
+        #expect(ToneSteps.falling.frequencies.first! > 150 && ToneSteps.falling.frequencies.last! <= 40)
+        #expect(ToneSteps.falling.frequencies.contains(80)) // the THX recommended crossover
+        #expect(ToneSteps.rising.frequencies == ToneSteps.falling.frequencies.reversed())
+    }
+
+    @Test func theDisplayedStepLoopsWithTheClip() {
+        let steps = ToneSteps.falling
+        #expect(steps.index(after: 0) == 0)
+        #expect(steps.index(after: ToneSteps.step * 4.5) == 4)
+        #expect(steps.index(after: steps.duration + 0.1) == 0)
+        #expect(steps.index(after: -1) == 0)
+    }
+}
+
+@MainActor
+struct CrossoverModelTests {
+    @Test func speakersGetFallingTonesAndTheSubwooferRisingOnes() {
+        let model = SpeakerTestModel(simulatedChannels: 8, renderVoice: { _, _ in nil })
+        model.refresh()
+        model.choose(.crossover)
+
+        model.toggle(.frontLeft)
+        #expect(model.steps == .falling)
+        #expect(model.sweepStep == ToneSteps.falling.duration)
+
+        model.toggle(.subwoofer)
+        #expect(model.steps == .rising)
+        if case .clip(let clip) = model.signal(for: .subwoofer) {
+            #expect(clip.samples.count == Int(48_000 * ToneSteps.rising.duration))
+        } else {
+            Issue.record("The subwoofer should play the rising tones")
+        }
+
+        model.choose(.noise)
+        #expect(model.steps == nil)
+        #expect(model.sweepStep == Synth.duration)
+        model.stop()
+        #expect(model.steps == nil)
+    }
+}
+
+extension CrossoverModelTests {
+    /// Bass management applies to every speaker set to Small, the surround and rear pairs too,
+    /// so each of them gets the falling tones on its own channel.
+    @Test(arguments: Speaker.allCases.filter { $0 != .subwoofer })
+    func everySpeakerInSevenPointOneGetsTheCrossoverTones(speaker: Speaker) {
+        let model = SpeakerTestModel(simulatedChannels: 8, renderVoice: { _, _ in nil })
+        model.refresh()
+        model.choose(.crossover)
+        #expect(model.isAvailable(speaker))
+        model.toggle(speaker)
+        #expect(model.playing == speaker)
+        #expect(model.steps == .falling)
+    }
+
+    @Test func theRearChannelsCarryTheTonesAndNothingElse() {
+        let map = ChannelMap(labels: [], channelCount: 8)
+        let clip = ToneSteps.falling.clip(sampleRate: 48_000)
+        for speaker in [Speaker.surroundLeft, .surroundRight, .rearLeft, .rearRight] {
+            let channel = map.channels[speaker]!
+            let generator = SignalGenerator(sampleRate: 48_000)
+            generator.select(channel: channel, signal: .clip(clip))
+            let result = SignalGeneratorTests.peaks(generator)
+            #expect(result[channel] > 0.1, "\(speaker.name) on channel \(channel)")
+            #expect(result.enumerated().allSatisfy { $0.offset == channel || $0.element == 0 })
         }
     }
 }
